@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 
 const VASI_LOGO_URL = ""; // Paste your VASI logo URL here later to replace the text mark
+const ADMIN_EMAIL = "admin@thego.app"; // Change to your real admin email later
 
 const INITIAL_SETTINGS = {
   minPrice: 2500,
@@ -257,7 +258,7 @@ function RouteMap({
 /* ==================== MAIN APP ==================== */
 export default function App() {
   const [stage, setStage] = useState("splash"); // splash | auth | rider_kyc | rider_pending | app
-  const [authMode, setAuthMode] = useState("signup"); // signup | login
+  const [authMode, setAuthMode] = useState("signup"); // signup | login | admin_login
   const [selectedSignupRole, setSelectedSignupRole] = useState("customer"); // customer | rider
   const [currentUser, setCurrentUser] = useState(null);
 
@@ -328,7 +329,7 @@ export default function App() {
     msg: "",
   });
 
-  const [adminTab, setAdminTab] = useState("riders");
+  const [adminTab, setAdminTab] = useState("riders"); // riders | deliveries | states | disputes | settings
   const [inspectRider, setInspectRider] = useState(null);
   const [adminDisputeReason, setAdminDisputeReason] = useState({});
 
@@ -381,6 +382,19 @@ export default function App() {
   /* ==================== AUTH & RIDER VERIFICATION HANDLERS ==================== */
   function handleAuthSubmit(e) {
     e.preventDefault();
+
+    if (
+      authMode === "admin_login" ||
+      authInputs.email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()
+    ) {
+      setCurrentUser({
+        role: "admin",
+        name: "Platform Admin",
+        email: authInputs.email.trim() || ADMIN_EMAIL,
+      });
+      setStage("app");
+      return;
+    }
 
     if (authMode === "signup") {
       if (selectedSignupRole === "customer") {
@@ -795,57 +809,72 @@ export default function App() {
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5 bg-[#eef1ee] p-1 rounded-2xl mb-5">
-            <button
-              type="button"
-              onClick={() => setAuthMode("signup")}
-              className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                authMode === "signup" ? "bg-white text-[#0f1a13] shadow-xs" : "text-[#667085]"
-              }`}
-            >
-              Create account
-            </button>
-            <button
-              type="button"
-              onClick={() => setAuthMode("login")}
-              className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                authMode === "login" ? "bg-white text-[#0f1a13] shadow-xs" : "text-[#667085]"
-              }`}
-            >
-              Log in
-            </button>
-          </div>
+          {authMode !== "admin_login" ? (
+            <div className="grid grid-cols-2 gap-1.5 bg-[#eef1ee] p-1 rounded-2xl mb-5">
+              <button
+                type="button"
+                onClick={() => setAuthMode("signup")}
+                className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  authMode === "signup" ? "bg-white text-[#0f1a13] shadow-xs" : "text-[#667085]"
+                }`}
+              >
+                Create account
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthMode("login")}
+                className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  authMode === "login" ? "bg-white text-[#0f1a13] shadow-xs" : "text-[#667085]"
+                }`}
+              >
+                Log in
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between bg-[#e8f3ec] px-3.5 py-2.5 rounded-2xl mb-5">
+              <span className="text-xs font-bold text-[#1f5f34]">Admin control access (testing)</span>
+              <button
+                type="button"
+                onClick={() => setAuthMode("login")}
+                className="text-xs font-semibold text-[#0f1a13] underline cursor-pointer"
+              >
+                Back
+              </button>
+            </div>
+          )}
 
           <form onSubmit={handleAuthSubmit} className="space-y-3.5">
-            <div>
-              <label className="block text-xs font-bold mb-1.5">Account type</label>
-              <div className="grid grid-cols-2 gap-2.5">
-                {[
-                  { id: "customer", label: "Customer", sub: "Send goods" },
-                  { id: "rider", label: "Rider", sub: "Deliver goods" },
-                ].map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSelectedSignupRole(item.id)}
-                    className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
-                      selectedSignupRole === item.id
-                        ? "border-[#2e7d46] bg-[#e8f3ec]"
-                        : "border-[#e4e7e4] bg-white"
-                    }`}
-                  >
-                    <p
-                      className={`text-xs font-extrabold ${
-                        selectedSignupRole === item.id ? "text-[#1f5f34]" : "text-[#0f1a13]"
+            {authMode !== "admin_login" && (
+              <div>
+                <label className="block text-xs font-bold mb-1.5">Account type</label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {[
+                    { id: "customer", label: "Customer", sub: "Send goods" },
+                    { id: "rider", label: "Rider", sub: "Deliver goods" },
+                  ].map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedSignupRole(item.id)}
+                      className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
+                        selectedSignupRole === item.id
+                          ? "border-[#2e7d46] bg-[#e8f3ec]"
+                          : "border-[#e4e7e4] bg-white"
                       }`}
                     >
-                      {item.label}
-                    </p>
-                    <p className="text-[11px] text-[#667085]">{item.sub}</p>
-                  </button>
-                ))}
+                      <p
+                        className={`text-xs font-extrabold ${
+                          selectedSignupRole === item.id ? "text-[#1f5f34]" : "text-[#0f1a13]"
+                        }`}
+                      >
+                        {item.label}
+                      </p>
+                      <p className="text-[11px] text-[#667085]">{item.sub}</p>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {authMode === "signup" && (
               <>
@@ -909,13 +938,28 @@ export default function App() {
               type="submit"
               className="w-full py-3.5 rounded-2xl bg-[#2e7d46] hover:bg-[#1f5f34] active:scale-[0.99] text-white font-bold text-sm transition cursor-pointer"
             >
-              {authMode === "signup"
+              {authMode === "admin_login"
+                ? "Enter Admin Portal"
+                : authMode === "signup"
                 ? selectedSignupRole === "rider"
                   ? "Continue to Rider Verification"
                   : "Create Customer Account"
                 : "Log in"}
             </button>
           </form>
+
+          {/* Public Admin login button for testing */}
+          {authMode !== "admin_login" && (
+            <div className="mt-4 text-center">
+              <button
+                type="button"
+                onClick={() => setAuthMode("admin_login")}
+                className="text-[11px] font-semibold text-[#667085] hover:text-[#0f1a13] underline cursor-pointer"
+              >
+                Admin login
+              </button>
+            </div>
+          )}
 
           {/* POWERED BY VASI appears ONLY here */}
           <VasiAuthFooter />
@@ -2496,6 +2540,7 @@ export default function App() {
               {[
                 { id: "riders", label: `Riders (${riders.length})` },
                 { id: "deliveries", label: `Deliveries (${requests.length})` },
+                { id: "states", label: "States" },
                 { id: "disputes", label: `Disputes (${disputes.length})` },
                 { id: "settings", label: "Settings" },
               ].map((tab) => (
@@ -2661,6 +2706,34 @@ export default function App() {
                         {formatNaira(Math.round((r.price * r.commissionRateSnapshot) / 100))}
                       </p>
                     </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {adminTab === "states" && (
+            <div className="bg-white rounded-[2rem] border border-[#e4e7e4] p-4 space-y-2.5 text-xs">
+              <p className="font-extrabold">Activity by location / state</p>
+              {requests.length === 0 ? (
+                <p className="text-[#667085]">
+                  No requests posted yet. State breakdown will populate automatically as users post deliveries.
+                </p>
+              ) : (
+                Object.entries(
+                  requests.reduce((acc, r) => {
+                    const parts = (r.pickupAddress || "Unknown").split(",");
+                    const state = (parts[parts.length - 1] || "Unknown").trim();
+                    acc[state] = (acc[state] || 0) + 1;
+                    return acc;
+                  }, {})
+                ).map(([state, count]) => (
+                  <div
+                    key={state}
+                    className="flex items-center justify-between bg-[#eef1ee] px-3 py-2.5 rounded-xl"
+                  >
+                    <span className="font-bold">{state}</span>
+                    <span className="text-[#1f5f34] font-extrabold">{count} requests</span>
                   </div>
                 ))
               )}
