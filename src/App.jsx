@@ -1,25 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import {
-  AlertTriangle,
   ArrowLeft,
   BadgeCheck,
   Bike,
   Camera,
   Car,
-  CheckCircle2,
-  Clock,
   Crosshair,
   Eye,
   FileCheck2,
   History,
   Image as ImageIcon,
-  Lock,
   LogOut,
-  MapPin,
-  MessageSquare,
   Package,
-  Phone,
   RotateCcw,
   Route,
   Search,
@@ -52,20 +45,6 @@ function formatNaira(amount) {
   return `₦${Number(amount || 0).toLocaleString("en-NG")}`;
 }
 
-function haversineKm(a, b) {
-  if (!a || !b) return 0;
-  const R = 6371;
-  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
-  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-  const s1 =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((a.lat * Math.PI) / 180) *
-      Math.cos((b.lat * Math.PI) / 180) *
-      Math.sin(dLng / 2) *
-      Math.sin(dLng / 2);
-  return R * 2 * Math.atan2(Math.sqrt(s1), Math.sqrt(1 - s1));
-}
-
 function playAlertChime(enabled) {
   if (!enabled) return;
   try {
@@ -96,105 +75,41 @@ function VehicleIcon({ type, className = "w-5 h-5" }) {
 
 /* ==================== PITCH-BLACK SPLASH SCREEN ==================== */
 function BlackSplashScreen({ onFinish }) {
-  const [replayCount, setReplayCount] = useState(0);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      onFinish();
+    }, 5200);
+    return () => clearTimeout(timer);
+  }, [onFinish]);
+
+  const base = import.meta.env.BASE_URL || "/";
 
   return (
-    <div
-      key={replayCount}
-      className="min-h-[100dvh] w-full bg-[#050806] text-white flex flex-col justify-between px-6 pt-safe pb-safe overflow-hidden relative select-none"
-    >
-      {/* Subtle radial emerald glow */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(46,125,70,0.16),transparent_65%)]" />
+    <div className="min-h-[100dvh] w-full bg-[#000000] text-white flex flex-col items-center justify-center overflow-hidden relative select-none">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(34,197,94,0.12),transparent_65%)]" />
 
-      <div className="flex items-center justify-between pt-3 z-10">
-        <span className="text-[11px] font-bold tracking-[0.22em] uppercase text-emerald-400/70">
-          Goods Marketplace
-        </span>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setReplayCount((c) => c + 1)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/10 active:bg-white/20 text-[11px] font-semibold text-emerald-200 cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" /> Replay
-          </button>
-          <button
-            type="button"
-            onClick={onFinish}
-            className="px-3 py-1.5 rounded-full bg-white/5 text-[11px] font-semibold text-white/60 hover:text-white cursor-pointer"
-          >
-            Skip
-          </button>
-        </div>
-      </div>
+      <div className="relative w-full h-64 flex items-center justify-center">
+        <img
+          src={`${base}splash-bike.png`}
+          alt="THEGO Bike"
+          className="animate-drive-bike absolute w-72 sm:w-80 h-auto object-contain pointer-events-none mix-blend-screen drop-shadow-[0_0_24px_rgba(34,197,94,0.55)]"
+        />
 
-      {/* Center Stage: Sequential Green Bike -> Car -> Van -> THEGO */}
-      <div className="relative flex-1 flex items-center justify-center my-4">
-        {/* Horizontal motion track line */}
-        <div className="absolute inset-x-4 h-[1px] bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent" />
+        <img
+          src={`${base}splash-van.png`}
+          alt="THEGO Van"
+          className="animate-drive-van-two absolute w-80 sm:w-96 h-auto object-contain pointer-events-none mix-blend-screen drop-shadow-[0_0_28px_rgba(34,197,94,0.55)]"
+        />
 
-        {/* 1. Green Bike */}
-        <div className="animate-glide-bike absolute inset-x-0 flex flex-col items-center pointer-events-none">
-          <div className="relative">
-            <div className="w-28 h-28 rounded-[2rem] bg-[#0c1f13] border-2 border-[#34d399] flex items-center justify-center shadow-[0_0_60px_rgba(52,211,153,0.55)]">
-              <Bike className="w-14 h-14 text-[#4ade80]" />
-            </div>
-            <div className="mt-3 text-center">
-              <span className="px-3 py-1 rounded-full bg-[#2e7d46]/30 border border-[#34d399]/50 text-[11px] font-extrabold tracking-[0.25em] uppercase text-[#4ade80]">
-                Bike
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* 2. Green Car */}
-        <div className="animate-glide-car absolute inset-x-0 flex flex-col items-center pointer-events-none">
-          <div className="relative">
-            <div className="w-28 h-28 rounded-[2rem] bg-[#0c1f13] border-2 border-[#34d399] flex items-center justify-center shadow-[0_0_60px_rgba(52,211,153,0.55)]">
-              <Car className="w-14 h-14 text-[#4ade80]" />
-            </div>
-            <div className="mt-3 text-center">
-              <span className="px-3 py-1 rounded-full bg-[#2e7d46]/30 border border-[#34d399]/50 text-[11px] font-extrabold tracking-[0.25em] uppercase text-[#4ade80]">
-                Car
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* 3. Green Van */}
-        <div className="animate-glide-van absolute inset-x-0 flex flex-col items-center pointer-events-none">
-          <div className="relative">
-            <div className="w-28 h-28 rounded-[2rem] bg-[#0c1f13] border-2 border-[#34d399] flex items-center justify-center shadow-[0_0_60px_rgba(52,211,153,0.55)]">
-              <Truck className="w-14 h-14 text-[#4ade80]" />
-            </div>
-            <div className="mt-3 text-center">
-              <span className="px-3 py-1 rounded-full bg-[#2e7d46]/30 border border-[#34d399]/50 text-[11px] font-extrabold tracking-[0.25em] uppercase text-[#4ade80]">
-                Van
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* 4. THEGO Brand Reveal */}
-        <div className="animate-logo-settle flex flex-col items-center text-center z-10 px-4">
+        <div className="animate-logo-auto-two flex flex-col items-center text-center z-10 px-4">
           <div className="text-6xl font-black italic tracking-tighter leading-none">
             <span className="text-white">THE</span>
             <span className="text-[#2e7d46]">GO</span>
           </div>
-          <p className="mt-3 text-sm font-medium tracking-wide text-emerald-100/80">
+          <p className="mt-2.5 text-sm font-medium tracking-wide text-emerald-100/80">
             From Arrival to Doorstep
           </p>
         </div>
-      </div>
-
-      <div className="animate-cta-fade pb-4 z-10 space-y-2.5">
-        <button
-          type="button"
-          onClick={onFinish}
-          className="w-full py-4 rounded-2xl bg-[#2e7d46] hover:bg-[#1f5f34] active:scale-[0.99] text-white font-bold text-base shadow-[0_10px_30px_rgba(46,125,70,0.4)] transition cursor-pointer"
-        >
-          Get started
-        </button>
       </div>
     </div>
   );
@@ -341,11 +256,10 @@ function RouteMap({
 
 /* ==================== MAIN APP ==================== */
 export default function App() {
-  // Navigation & session
   const [stage, setStage] = useState("splash"); // splash | auth | rider_kyc | rider_pending | app
-  const [authMode, setAuthMode] = useState("signup"); // signup | login | admin_login
+  const [authMode, setAuthMode] = useState("signup"); // signup | login
   const [selectedSignupRole, setSelectedSignupRole] = useState("customer"); // customer | rider
-  const [currentUser, setCurrentUser] = useState(null); // { role: 'customer' | 'rider' | 'admin', name, phone, email }
+  const [currentUser, setCurrentUser] = useState(null);
 
   const [authInputs, setAuthInputs] = useState({
     name: "",
@@ -354,7 +268,6 @@ export default function App() {
     password: "",
   });
 
-  // Global marketplace state (starts clean with zero fake jobs)
   const [settings, setSettings] = useState(INITIAL_SETTINGS);
   const [requests, setRequests] = useState([]);
   const [offers, setOffers] = useState([]);
@@ -362,13 +275,11 @@ export default function App() {
   const [auditLog, setAuditLog] = useState([]);
   const [nowTick, setNowTick] = useState(Date.now());
 
-  // Registered riders list (for Admin verification & rider session)
   const [riders, setRiders] = useState([]);
   const [activeRiderId, setActiveRiderId] = useState(null);
 
-  // Rider Verification Onboarding form
   const [kycForm, setKycForm] = useState({
-    vehicleType: "bike", // bike | car | van
+    vehicleType: "bike",
     plateNumber: "",
     idType: "National ID (NIN) / Driver License",
     idPhoto: "",
@@ -378,9 +289,8 @@ export default function App() {
     accountName: "",
   });
 
-  // Customer UI state
-  const [customerTab, setCustomerTab] = useState("send"); // send | active | history | profile
-  const [pinTarget, setPinTarget] = useState("pickup"); // pickup | dropoff
+  const [customerTab, setCustomerTab] = useState("send");
+  const [pinTarget, setPinTarget] = useState("pickup");
   const [mapSearch, setMapSearch] = useState("");
   const [mapSuggestions, setMapSuggestions] = useState([]);
   const [sendForm, setSendForm] = useState({
@@ -404,8 +314,7 @@ export default function App() {
   const [addrDraft, setAddrDraft] = useState({ label: "", address: "" });
   const [pwDraft, setPwDraft] = useState({ current: "", next: "", status: "" });
 
-  // Rider UI state
-  const [riderTab, setRiderTab] = useState("requests"); // requests | job | history | profile
+  const [riderTab, setRiderTab] = useState("requests");
   const [soundOn, setSoundOn] = useState(true);
   const [raceAlert, setRaceAlert] = useState("");
   const [counterDrafts, setCounterDrafts] = useState({});
@@ -419,8 +328,7 @@ export default function App() {
     msg: "",
   });
 
-  // Admin UI state
-  const [adminTab, setAdminTab] = useState("riders"); // riders | deliveries | disputes | settings
+  const [adminTab, setAdminTab] = useState("riders");
   const [inspectRider, setInspectRider] = useState(null);
   const [adminDisputeReason, setAdminDisputeReason] = useState({});
 
@@ -474,16 +382,6 @@ export default function App() {
   function handleAuthSubmit(e) {
     e.preventDefault();
 
-    if (authMode === "admin_login") {
-      setCurrentUser({
-        role: "admin",
-        name: "Platform Admin",
-        email: authInputs.email,
-      });
-      setStage("app");
-      return;
-    }
-
     if (authMode === "signup") {
       if (selectedSignupRole === "customer") {
         setCurrentUser({
@@ -497,7 +395,6 @@ export default function App() {
         return;
       }
 
-      // Rider signup -> must complete verification before entering the app
       const newRiderId = `RDR-${Math.floor(1000 + Math.random() * 9000)}`;
       const draftRider = {
         id: newRiderId,
@@ -512,7 +409,7 @@ export default function App() {
         bankName: "",
         accountNumber: "",
         accountName: "",
-        verificationStatus: "incomplete", // incomplete | pending | approved | rejected
+        verificationStatus: "incomplete",
         suspended: false,
         online: false,
         shareLocation: true,
@@ -534,7 +431,6 @@ export default function App() {
       return;
     }
 
-    // Login mode
     if (selectedSignupRole === "rider") {
       if (currentRider) {
         if (currentRider.verificationStatus === "incomplete") {
@@ -545,7 +441,6 @@ export default function App() {
           setStage("app");
         }
       } else {
-        // Create pending rider session if logging into an unverified rider account
         const newRiderId = `RDR-${Math.floor(1000 + Math.random() * 9000)}`;
         const unverified = {
           id: newRiderId,
@@ -624,9 +519,7 @@ export default function App() {
   function handleAdminApproveRider(riderId) {
     setRiders((prev) =>
       prev.map((r) =>
-        r.id === riderId
-          ? { ...r, verificationStatus: "approved", suspended: false }
-          : r
+        r.id === riderId ? { ...r, verificationStatus: "approved", suspended: false } : r
       )
     );
     logAudit("Admin", "APPROVE_RIDER", `Verified and approved rider ${riderId}`);
@@ -635,9 +528,7 @@ export default function App() {
   function handleAdminRejectRider(riderId) {
     setRiders((prev) =>
       prev.map((r) =>
-        r.id === riderId
-          ? { ...r, verificationStatus: "rejected", online: false }
-          : r
+        r.id === riderId ? { ...r, verificationStatus: "rejected", online: false } : r
       )
     );
     logAudit("Admin", "REJECT_RIDER", `Rejected rider verification for ${riderId}`);
@@ -904,72 +795,57 @@ export default function App() {
             </button>
           </div>
 
-          {authMode !== "admin_login" ? (
-            <div className="grid grid-cols-2 gap-1.5 bg-[#eef1ee] p-1 rounded-2xl mb-5">
-              <button
-                type="button"
-                onClick={() => setAuthMode("signup")}
-                className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                  authMode === "signup" ? "bg-white text-[#0f1a13] shadow-xs" : "text-[#667085]"
-                }`}
-              >
-                Create account
-              </button>
-              <button
-                type="button"
-                onClick={() => setAuthMode("login")}
-                className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                  authMode === "login" ? "bg-white text-[#0f1a13] shadow-xs" : "text-[#667085]"
-                }`}
-              >
-                Log in
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between bg-[#e8f3ec] px-3.5 py-2.5 rounded-2xl mb-5">
-              <span className="text-xs font-bold text-[#1f5f34]">Admin control access</span>
-              <button
-                type="button"
-                onClick={() => setAuthMode("login")}
-                className="text-xs font-semibold text-[#0f1a13] underline cursor-pointer"
-              >
-                Back
-              </button>
-            </div>
-          )}
+          <div className="grid grid-cols-2 gap-1.5 bg-[#eef1ee] p-1 rounded-2xl mb-5">
+            <button
+              type="button"
+              onClick={() => setAuthMode("signup")}
+              className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                authMode === "signup" ? "bg-white text-[#0f1a13] shadow-xs" : "text-[#667085]"
+              }`}
+            >
+              Create account
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthMode("login")}
+              className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                authMode === "login" ? "bg-white text-[#0f1a13] shadow-xs" : "text-[#667085]"
+              }`}
+            >
+              Log in
+            </button>
+          </div>
 
           <form onSubmit={handleAuthSubmit} className="space-y-3.5">
-            {authMode !== "admin_login" && (
-              <div>
-                <label className="block text-xs font-bold mb-1.5">Account type</label>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {[
-                    { id: "customer", label: "Customer", sub: "Send goods" },
-                    { id: "rider", label: "Rider", sub: "Deliver goods" },
-                  ].map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setSelectedSignupRole(item.id)}
-                      className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
-                        selectedSignupRole === item.id
-                          ? "border-[#2e7d46] bg-[#e8f3ec]"
-                          : "border-[#e4e7e4] bg-white"
+            <div>
+              <label className="block text-xs font-bold mb-1.5">Account type</label>
+              <div className="grid grid-cols-2 gap-2.5">
+                {[
+                  { id: "customer", label: "Customer", sub: "Send goods" },
+                  { id: "rider", label: "Rider", sub: "Deliver goods" },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSelectedSignupRole(item.id)}
+                    className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
+                      selectedSignupRole === item.id
+                        ? "border-[#2e7d46] bg-[#e8f3ec]"
+                        : "border-[#e4e7e4] bg-white"
+                    }`}
+                  >
+                    <p
+                      className={`text-xs font-extrabold ${
+                        selectedSignupRole === item.id ? "text-[#1f5f34]" : "text-[#0f1a13]"
                       }`}
                     >
-                      <p
-                        className={`text-xs font-extrabold ${
-                          selectedSignupRole === item.id ? "text-[#1f5f34]" : "text-[#0f1a13]"
-                        }`}
-                      >
-                        {item.label}
-                      </p>
-                      <p className="text-[11px] text-[#667085]">{item.sub}</p>
-                    </button>
-                  ))}
-                </div>
+                      {item.label}
+                    </p>
+                    <p className="text-[11px] text-[#667085]">{item.sub}</p>
+                  </button>
+                ))}
               </div>
-            )}
+            </div>
 
             {authMode === "signup" && (
               <>
@@ -1033,27 +909,13 @@ export default function App() {
               type="submit"
               className="w-full py-3.5 rounded-2xl bg-[#2e7d46] hover:bg-[#1f5f34] active:scale-[0.99] text-white font-bold text-sm transition cursor-pointer"
             >
-              {authMode === "admin_login"
-                ? "Enter Admin Portal"
-                : authMode === "signup"
+              {authMode === "signup"
                 ? selectedSignupRole === "rider"
                   ? "Continue to Rider Verification"
                   : "Create Customer Account"
                 : "Log in"}
             </button>
           </form>
-
-          {authMode !== "admin_login" && (
-            <div className="mt-4 text-center">
-              <button
-                type="button"
-                onClick={() => setAuthMode("admin_login")}
-                className="text-[11px] font-semibold text-[#667085] hover:text-[#0f1a13] cursor-pointer"
-              >
-                Admin login
-              </button>
-            </div>
-          )}
 
           {/* POWERED BY VASI appears ONLY here */}
           <VasiAuthFooter />
@@ -1330,7 +1192,6 @@ export default function App() {
         <div className="w-full max-w-[460px] flex-1 flex flex-col pb-20">
           {customerTab === "send" && (
             <div className="flex flex-col">
-              {/* Edge-to-Edge Full-Feel Map Top Section (52dvh) */}
               <div className="relative h-[52dvh] min-h-[300px] w-full">
                 <RouteMap
                   pickupCoords={sendForm.pickupCoords}
@@ -1340,7 +1201,6 @@ export default function App() {
                   className="h-full w-full"
                 />
 
-                {/* Floating App Header & Search Pills */}
                 <div className="absolute top-0 inset-x-0 z-[450] px-3 pt-safe space-y-2 pointer-events-none">
                   <div className="mt-2 bg-white/95 backdrop-blur-md rounded-2xl px-3.5 py-2.5 shadow-md border border-[#e4e7e4] flex items-center justify-between pointer-events-auto">
                     <div className="text-xl font-black italic tracking-tight">
@@ -1424,7 +1284,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Overlapping Bottom Sheet: Send now */}
               <form
                 onSubmit={handleCreateRequest}
                 className="-mt-5 relative z-[460] bg-white rounded-t-[2rem] border-t border-[#e4e7e4] px-4 pt-4 pb-6 shadow-[0_-8px_30px_rgba(15,26,19,0.08)] space-y-3.5"
@@ -1505,7 +1364,6 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Vehicle tiles — NO prices on vehicles */}
                 <div>
                   <label className="block text-xs font-bold mb-1.5">Choose vehicle</label>
                   <div className="grid grid-cols-3 gap-2.5">
@@ -1637,7 +1495,6 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* Timeline */}
                   <div className="space-y-1.5">
                     {activeCustomerReq.timeline.map((t, i) => (
                       <div
@@ -1650,7 +1507,6 @@ export default function App() {
                     ))}
                   </div>
 
-                  {/* Open state: boost, inline price edit, vehicle fallback, counteroffers */}
                   {activeCustomerReq.status === "open" && (
                     <div className="border-t border-[#e4e7e4] pt-3 space-y-3">
                       <div className="flex flex-wrap gap-2">
@@ -1826,7 +1682,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Assigned Rider & Delivery Code */}
                   {activeCustomerReq.assignedRiderId && (
                     <div className="border-t border-[#e4e7e4] pt-3 space-y-2.5">
                       <div className="bg-[#e8f3ec] p-3 rounded-2xl flex items-center justify-between">
@@ -1877,7 +1732,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Post-pickup Payment */}
                   {activeCustomerReq.status === "picked_up_awaiting_payment" && (
                     <div className="border-t border-[#e4e7e4] pt-3 space-y-2">
                       <p className="text-xs font-extrabold">
@@ -1914,7 +1768,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Confirm delivery */}
                   {activeCustomerReq.status === "delivered_awaiting_confirmation" && (
                     <div className="border-t border-[#e4e7e4] pt-3 space-y-2.5">
                       <p className="text-xs font-extrabold">Did your goods arrive safely?</p>
@@ -1973,7 +1826,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Report a problem & Cancel */}
                   <div className="border-t border-[#e4e7e4] pt-3 space-y-2">
                     <textarea
                       rows={2}
@@ -2185,7 +2037,6 @@ export default function App() {
             </div>
           )}
 
-          {/* Customer Fixed Bottom Navigation */}
           <nav className="fixed bottom-0 inset-x-0 flex justify-center z-50 pointer-events-none">
             <div className="w-full max-w-[460px] bg-white/95 backdrop-blur-md border-t border-[#e4e7e4] px-2 pt-2 pb-safe flex items-center justify-around pointer-events-auto">
               {[
@@ -2581,7 +2432,6 @@ export default function App() {
             </div>
           )}
 
-          {/* Rider Bottom Nav */}
           <nav className="fixed bottom-0 inset-x-0 flex justify-center z-50 pointer-events-none">
             <div className="w-full max-w-[460px] bg-white/95 backdrop-blur-md border-t border-[#e4e7e4] px-2 pt-2 pb-safe flex items-center justify-around pointer-events-auto">
               {[
