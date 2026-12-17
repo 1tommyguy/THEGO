@@ -78,7 +78,7 @@ function BlackSplashScreen({ onFinish }) {
   useEffect(() => {
     const timer = setTimeout(() => {
       onFinish();
-    }, 5200);
+    }, 4600);
     return () => clearTimeout(timer);
   }, [onFinish]);
 
