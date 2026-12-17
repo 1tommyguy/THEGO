@@ -80,7 +80,7 @@ function BlackSplashScreen({ onFinish }) {
       onFinish();
     }, 4200);
     return () => clearTimeout(timer);
-  }, [onFinish]);
+  }, []);
 
   const base = import.meta.env.BASE_URL || "/";
 
