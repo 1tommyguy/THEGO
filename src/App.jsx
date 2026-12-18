@@ -3,20 +3,24 @@ import L from "leaflet";
 import {
   ArrowLeft,
   BadgeCheck,
+  Bell,
   Bike,
   Camera,
   Car,
+  CheckCircle2,
   Crosshair,
   Eye,
   FileCheck2,
   History,
   Image as ImageIcon,
   LogOut,
+  MapPin,
   Package,
   Phone,
   RotateCcw,
   Route,
   Search,
+  Settings,
   ShieldCheck,
   Star,
   Truck,
@@ -24,15 +28,16 @@ import {
   UserPlus,
   Volume2,
   VolumeX,
+  Wallet,
   X,
 } from "lucide-react";
 import { supabase } from "./supabase";
 
-const VASI_LOGO_URL = ""; // Paste your VASI logo URL here later to replace the text mark
+const VASI_LOGO_URL = ""; // Paste your VASI logo URL here later
 
 const INITIAL_SETTINGS = {
   minPrice: 2500,
-  commissionRate: 15, // Hidden from customers & riders; applied to new jobs only
+  commissionRate: 15,
   confirmationHours: 24,
   disputeTargetHours: 24,
   prohibitedGoods: [
@@ -70,6 +75,29 @@ function playAlertChime(enabled) {
   }
 }
 
+/* Compress images so mobile Safari / Supabase never fail with "TypeError: Load failed" */
+function compressImageFile(e, callback, maxWidth = 800, quality = 0.65) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, maxWidth / img.width);
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const compressed = canvas.toDataURL("image/jpeg", quality);
+      callback(compressed);
+    };
+    img.onerror = () => callback("");
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 function VehicleIcon({ type, className = "w-5 h-5" }) {
   if (type === "car") return <Car className={className} />;
   if (type === "van") return <Truck className={className} />;
@@ -90,20 +118,17 @@ function BlackSplashScreen({ onFinish }) {
   return (
     <div className="min-h-[100dvh] w-full bg-[#000000] text-white flex flex-col items-center justify-center overflow-hidden relative select-none">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(34,197,94,0.12),transparent_65%)]" />
-
       <div className="relative w-full h-64 flex items-center justify-center">
         <img
           src={`${base}splash-bike.png`}
           alt="THEGO Bike"
           className="animate-drive-bike absolute w-72 sm:w-80 h-auto object-contain pointer-events-none mix-blend-screen drop-shadow-[0_0_24px_rgba(34,197,94,0.55)]"
         />
-
         <img
           src={`${base}splash-van.png`}
           alt="THEGO Van"
           className="animate-drive-van-two absolute w-80 sm:w-96 h-auto object-contain pointer-events-none mix-blend-screen drop-shadow-[0_0_28px_rgba(34,197,94,0.55)]"
         />
-
         <div className="animate-logo-auto-two flex flex-col items-center text-center z-10 px-4">
           <div className="text-6xl font-black italic tracking-tighter leading-none">
             <span className="text-white">THE</span>
@@ -148,7 +173,7 @@ function RouteMap({
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
-    const center = pickupCoords ? [pickupCoords.lat, pickupCoords.lng] : [6.5244, 3.3792];
+    const center = pickupCoords?.lat ? [pickupCoords.lat, pickupCoords.lng] : [6.5244, 3.3792];
     const map = L.map(containerRef.current, {
       zoomControl: false,
       attributionControl: true,
@@ -185,7 +210,7 @@ function RouteMap({
 
     const bounds = [];
 
-    if (pickupCoords) {
+    if (pickupCoords?.lat && pickupCoords?.lng) {
       layersRef.current.pickup = L.circleMarker([pickupCoords.lat, pickupCoords.lng], {
         radius: 9,
         color: "#ffffff",
@@ -198,7 +223,7 @@ function RouteMap({
       bounds.push([pickupCoords.lat, pickupCoords.lng]);
     }
 
-    if (dropoffCoords) {
+    if (dropoffCoords?.lat && dropoffCoords?.lng) {
       layersRef.current.dropoff = L.circleMarker([dropoffCoords.lat, dropoffCoords.lng], {
         radius: 9,
         color: "#ffffff",
@@ -211,7 +236,7 @@ function RouteMap({
       bounds.push([dropoffCoords.lat, dropoffCoords.lng]);
     }
 
-    if (riderCoords) {
+    if (riderCoords?.lat && riderCoords?.lng) {
       layersRef.current.rider = L.circleMarker([riderCoords.lat, riderCoords.lng], {
         radius: 9,
         color: "#0f1a13",
@@ -224,7 +249,7 @@ function RouteMap({
       bounds.push([riderCoords.lat, riderCoords.lng]);
     }
 
-    if (pickupCoords && dropoffCoords) {
+    if (pickupCoords?.lat && dropoffCoords?.lat) {
       layersRef.current.line = L.polyline(
         [
           [pickupCoords.lat, pickupCoords.lng],
@@ -288,8 +313,8 @@ function FullscreenImageModal({ src, title, onClose }) {
 /* ==================== MAIN APP ==================== */
 export default function App() {
   const [stage, setStage] = useState("splash"); // splash | auth | rider_kyc | rider_pending | app
-  const [authMode, setAuthMode] = useState("signup"); // signup | login
-  const [selectedSignupRole, setSelectedSignupRole] = useState("customer"); // customer | rider
+  const [authMode, setAuthMode] = useState("signup");
+  const [selectedSignupRole, setSelectedSignupRole] = useState("customer");
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -309,7 +334,6 @@ export default function App() {
   const [offers, setOffers] = useState([]);
   const [messages, setMessages] = useState([]);
   const [disputes, setDisputes] = useState([]);
-  const [nowTick, setNowTick] = useState(Date.now());
 
   const [kycForm, setKycForm] = useState({
     vehicleType: "bike",
@@ -325,6 +349,7 @@ export default function App() {
   const [pinTarget, setPinTarget] = useState("pickup");
   const [mapSearch, setMapSearch] = useState("");
   const [mapSuggestions, setMapSuggestions] = useState([]);
+  const [postingOrder, setPostingOrder] = useState(false);
   const [sendForm, setSendForm] = useState({
     pickupAddress: "",
     pickupCoords: { lat: 6.5244, lng: 3.3792 },
@@ -337,13 +362,7 @@ export default function App() {
     price: "",
     prohibitedAck: false,
   });
-  const [editPriceVal, setEditPriceVal] = useState("");
   const [chatInput, setChatInput] = useState("");
-  const [ratingVal, setRatingVal] = useState(5);
-  const [disputeMsg, setDisputeMsg] = useState("");
-  const [disputeFiles, setDisputeFiles] = useState([]);
-  const [savedAddresses, setSavedAddresses] = useState([]);
-  const [addrDraft, setAddrDraft] = useState({ label: "", address: "" });
 
   const [riderTab, setRiderTab] = useState("requests");
   const [soundOn, setSoundOn] = useState(true);
@@ -351,18 +370,18 @@ export default function App() {
   const [counterDrafts, setCounterDrafts] = useState({});
   const [pickupPhoto, setPickupPhoto] = useState("");
   const [codeInput, setCodeInput] = useState("");
+  const [riderBankDraft, setRiderBankDraft] = useState({
+    bankName: "",
+    accountNumber: "",
+    accountName: "",
+    msg: "",
+  });
 
-  const [adminTab, setAdminTab] = useState("riders"); // riders | deliveries | states | admins | disputes | settings
+  const [adminTab, setAdminTab] = useState("riders");
   const [inspectRider, setInspectRider] = useState(null);
-  const [fullscreenDoc, setFullscreenDoc] = useState(null); // { src, title }
-  const [adminDisputeReason, setAdminDisputeReason] = useState({});
+  const [fullscreenDoc, setFullscreenDoc] = useState(null);
   const [newAdminEmail, setNewAdminEmail] = useState("");
   const [adminActionMsg, setAdminActionMsg] = useState("");
-
-  useEffect(() => {
-    const interval = setInterval(() => setNowTick(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, []);
 
   /* ==================== SUPABASE DATA SYNC & REALTIME ==================== */
   async function loadAllData() {
@@ -412,29 +431,6 @@ export default function App() {
     [riders, currentUser]
   );
 
-  function readImageFile(e, callback) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") callback(reader.result);
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function readMultiImages(e, max = 4) {
-    const files = Array.from(e.target.files || []).slice(0, max);
-    files.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") {
-          setDisputeFiles((prev) => [...prev, reader.result].slice(0, max));
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
   async function routeAfterAuth(userId) {
     const { data: profile, error } = await supabase
       .from("profiles")
@@ -455,8 +451,6 @@ export default function App() {
       email: profile.email,
     });
 
-    await loadAllData();
-
     if (profile.role === "rider") {
       const { data: riderRow } = await supabase
         .from("riders")
@@ -465,15 +459,21 @@ export default function App() {
         .maybeSingle();
 
       if (!riderRow || riderRow.verification_status === "incomplete") {
+        await loadAllData();
         setStage("rider_kyc");
       } else if (riderRow.verification_status !== "approved" || riderRow.suspended) {
+        await loadAllData();
         setStage("rider_pending");
       } else {
+        // Automatically mark approved rider ONLINE when they log into the app
+        await supabase.from("riders").update({ online: true }).eq("id", userId);
+        await loadAllData();
         setStage("app");
       }
       return;
     }
 
+    await loadAllData();
     setStage("app");
   }
 
@@ -532,6 +532,9 @@ export default function App() {
   }
 
   async function handleLogout() {
+    if (currentUser?.role === "rider") {
+      await supabase.from("riders").update({ online: false }).eq("id", currentUser.id);
+    }
     await supabase.auth.signOut();
     setCurrentUser(null);
     setStage("auth");
@@ -571,18 +574,26 @@ export default function App() {
 
   /* ==================== ADMIN ACTIONS ==================== */
   async function handleAdminApproveRider(riderId) {
-    await supabase
+    const { error } = await supabase
       .from("riders")
-      .update({ verification_status: "approved", suspended: false })
+      .update({ verification_status: "approved", suspended: false, online: true })
       .eq("id", riderId);
+    if (error) {
+      alert("Could not approve rider: " + error.message);
+      return;
+    }
     await loadAllData();
   }
 
   async function handleAdminRejectRider(riderId) {
-    await supabase
+    const { error } = await supabase
       .from("riders")
       .update({ verification_status: "rejected", online: false })
       .eq("id", riderId);
+    if (error) {
+      alert("Could not reject rider: " + error.message);
+      return;
+    }
     await loadAllData();
   }
 
@@ -710,43 +721,50 @@ export default function App() {
       return;
     }
 
-    const reqId = `REQ-${Math.floor(1000 + Math.random() * 9000)}`;
-    const { error } = await supabase.from("requests").insert({
-      id: reqId,
-      customer_id: currentUser.id,
-      status: "open",
-      pickup_address: sendForm.pickupAddress.trim(),
-      pickup_lat: sendForm.pickupCoords.lat,
-      pickup_lng: sendForm.pickupCoords.lng,
-      dropoff_address: sendForm.dropoffAddress.trim(),
-      dropoff_lat: sendForm.dropoffCoords.lat,
-      dropoff_lng: sendForm.dropoffCoords.lng,
-      goods_description: sendForm.goodsDescription.trim(),
-      recipient_phone: sendForm.recipientPhone.trim(),
-      goods_photo_url: sendForm.goodsPhoto,
-      vehicle_type: sendForm.vehicleType,
-      price: amount,
-      commission_rate_snapshot: settings.commissionRate,
-      delivery_code: String(Math.floor(1000 + Math.random() * 9000)),
-      payment_status: "unpaid",
-    });
+    setPostingOrder(true);
+    try {
+      const reqId = `REQ-${Math.floor(1000 + Math.random() * 9000)}`;
+      const { error } = await supabase.from("requests").insert({
+        id: reqId,
+        customer_id: currentUser.id,
+        status: "open",
+        pickup_address: sendForm.pickupAddress.trim(),
+        pickup_lat: sendForm.pickupCoords.lat,
+        pickup_lng: sendForm.pickupCoords.lng,
+        dropoff_address: sendForm.dropoffAddress.trim(),
+        dropoff_lat: sendForm.dropoffCoords.lat,
+        dropoff_lng: sendForm.dropoffCoords.lng,
+        goods_description: sendForm.goodsDescription.trim(),
+        recipient_phone: sendForm.recipientPhone.trim(),
+        goods_photo_url: sendForm.goodsPhoto || "",
+        vehicle_type: sendForm.vehicleType,
+        price: amount,
+        commission_rate_snapshot: settings.commissionRate,
+        delivery_code: String(Math.floor(1000 + Math.random() * 9000)),
+        payment_status: "unpaid",
+      });
 
-    if (error) {
-      alert("Could not post request: " + error.message);
-      return;
+      if (error) {
+        alert("Could not post request: " + error.message);
+        return;
+      }
+
+      setCustomerTab("active");
+      playAlertChime(soundOn);
+      setSendForm((f) => ({
+        ...f,
+        goodsDescription: "",
+        recipientPhone: "",
+        goodsPhoto: "",
+        price: "",
+        prohibitedAck: false,
+      }));
+      await loadAllData();
+    } catch (err) {
+      alert("Network error posting request. Try again without a large photo: " + (err?.message || err));
+    } finally {
+      setPostingOrder(false);
     }
-
-    setCustomerTab("active");
-    playAlertChime(soundOn);
-    setSendForm((f) => ({
-      ...f,
-      goodsDescription: "",
-      recipientPhone: "",
-      goodsPhoto: "",
-      price: "",
-      prohibitedAck: false,
-    }));
-    await loadAllData();
   }
 
   async function handleSendChatMessage(requestId) {
@@ -763,8 +781,8 @@ export default function App() {
 
   /* ==================== RIDER ACTIONS ==================== */
   async function handleAcceptJob(reqId) {
-    if (!currentRider || currentRider.verification_status !== "approved" || currentRider.suspended || !currentRider.online) {
-      alert("Only Admin-approved, Online riders can accept requests.");
+    if (!currentRider || currentRider.verification_status !== "approved" || currentRider.suspended) {
+      alert("Only Admin-approved riders can accept requests.");
       return;
     }
     const target = requests.find((r) => r.id === reqId);
@@ -785,8 +803,8 @@ export default function App() {
   }
 
   async function handleSendCounter(reqId, delta = null) {
-    if (!currentRider || currentRider.verification_status !== "approved" || !currentRider.online) {
-      alert("You must be verified and Online to send counteroffers.");
+    if (!currentRider || currentRider.verification_status !== "approved") {
+      alert("You must be verified to send counteroffers.");
       return;
     }
     const req = requests.find((r) => r.id === reqId);
@@ -852,8 +870,8 @@ export default function App() {
   /* ==================== STAGE 2: SIGN UP / LOG IN ==================== */
   if (stage === "auth") {
     return (
-      <div className="min-h-[100dvh] w-full bg-[#eef1ee] flex flex-col justify-between px-4 pt-safe pb-safe">
-        <div className="w-full max-w-[440px] mx-auto my-auto bg-white rounded-[2rem] border border-[#e4e7e4] p-6 shadow-sm">
+      <div className="min-h-[100dvh] w-full bg-gradient-to-b from-[#0b1f12] via-[#122b1b] to-[#eef1ee] flex flex-col justify-between px-4 pt-safe pb-safe">
+        <div className="w-full max-w-[440px] mx-auto my-auto bg-white rounded-[2rem] border border-[#e4e7e4] p-6 shadow-xl">
           <div className="flex items-center justify-between mb-6">
             <div>
               <div className="text-3xl font-black italic tracking-tight">
@@ -865,7 +883,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setStage("splash")}
-              className="px-3 py-1.5 rounded-full bg-[#eef1ee] text-[11px] font-semibold text-[#0f1a13] cursor-pointer"
+              className="px-3 py-1.5 rounded-full bg-[#e8f3ec] text-[11px] font-bold text-[#1f5f34] cursor-pointer"
             >
               Intro
             </button>
@@ -879,7 +897,7 @@ export default function App() {
                 setAuthError("");
               }}
               className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                authMode === "signup" ? "bg-white text-[#0f1a13] shadow-xs" : "text-[#667085]"
+                authMode === "signup" ? "bg-[#2e7d46] text-white shadow-xs" : "text-[#667085]"
               }`}
             >
               Create account
@@ -891,7 +909,7 @@ export default function App() {
                 setAuthError("");
               }}
               className={`py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                authMode === "login" ? "bg-white text-[#0f1a13] shadow-xs" : "text-[#667085]"
+                authMode === "login" ? "bg-[#2e7d46] text-white shadow-xs" : "text-[#667085]"
               }`}
             >
               Log in
@@ -918,7 +936,7 @@ export default function App() {
                         key={item.id}
                         type="button"
                         onClick={() => setSelectedSignupRole(item.id)}
-                        className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
+                        className={`p-3 rounded-2xl border-2 text-left transition cursor-pointer ${
                           selectedSignupRole === item.id
                             ? "border-[#2e7d46] bg-[#e8f3ec]"
                             : "border-[#e4e7e4] bg-white"
@@ -988,7 +1006,7 @@ export default function App() {
             </div>
 
             {authMode === "signup" && (
-              <label className="flex items-start gap-2.5 bg-[#eef1ee] p-3 rounded-2xl text-xs cursor-pointer">
+              <label className="flex items-start gap-2.5 bg-[#e8f3ec]/70 p-3 rounded-2xl text-xs cursor-pointer">
                 <input
                   type="checkbox"
                   checked={termsAccepted}
@@ -1001,17 +1019,10 @@ export default function App() {
               </label>
             )}
 
-            {authMode === "signup" && selectedSignupRole === "rider" && (
-              <div className="bg-[#e8f3ec] border border-[#2e7d46]/25 rounded-2xl p-3 text-[11px] text-[#1f5f34] font-medium">
-                Next step: Upload your Government ID, a clear Selfie, vehicle details, and bank
-                account for Admin verification before going online.
-              </div>
-            )}
-
             <button
               type="submit"
               disabled={authLoading}
-              className="w-full py-3.5 rounded-2xl bg-[#2e7d46] hover:bg-[#1f5f34] active:scale-[0.99] text-white font-bold text-sm transition cursor-pointer disabled:opacity-60"
+              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#2e7d46] to-[#1f5f34] hover:opacity-95 active:scale-[0.99] text-white font-bold text-sm shadow-md transition cursor-pointer disabled:opacity-60"
             >
               {authLoading
                 ? "Please wait..."
@@ -1023,7 +1034,6 @@ export default function App() {
             </button>
           </form>
 
-          {/* POWERED BY VASI appears ONLY here */}
           <VasiAuthFooter />
         </div>
       </div>
@@ -1034,7 +1044,7 @@ export default function App() {
   if (stage === "rider_kyc") {
     return (
       <div className="min-h-[100dvh] w-full bg-[#eef1ee] px-4 pt-safe pb-safe overflow-y-auto">
-        <div className="w-full max-w-[440px] mx-auto my-4 bg-white rounded-[2rem] border border-[#e4e7e4] p-5 space-y-4">
+        <div className="w-full max-w-[440px] mx-auto my-4 bg-white rounded-[2rem] border border-[#e4e7e4] p-5 space-y-4 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#2e7d46]">
@@ -1051,11 +1061,6 @@ export default function App() {
             </button>
           </div>
 
-          <p className="text-xs text-[#667085]">
-            Every rider must pass manual ID, selfie, and bank name verification by THEGO Admin
-            before accessing customer delivery requests.
-          </p>
-
           <form onSubmit={handleSubmitRiderVerification} className="space-y-3.5">
             <div>
               <label className="block text-xs font-bold mb-1.5">Vehicle category</label>
@@ -1069,7 +1074,7 @@ export default function App() {
                     key={v.id}
                     type="button"
                     onClick={() => setKycForm({ ...kycForm, vehicleType: v.id })}
-                    className={`py-3 rounded-2xl border flex flex-col items-center gap-1 cursor-pointer ${
+                    className={`py-3 rounded-2xl border-2 flex flex-col items-center gap-1 cursor-pointer ${
                       kycForm.vehicleType === v.id
                         ? "border-[#2e7d46] bg-[#e8f3ec] text-[#1f5f34]"
                         : "border-[#e4e7e4] text-[#0f1a13]"
@@ -1082,70 +1087,61 @@ export default function App() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold mb-1">Plate number (if applicable)</label>
-              <input
-                type="text"
-                value={kycForm.plateNumber}
-                onChange={(e) => setKycForm({ ...kycForm, plateNumber: e.target.value })}
-                placeholder="e.g. KJA-123-XY"
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[#e4e7e4] text-sm"
-              />
-            </div>
+            <input
+              type="text"
+              value={kycForm.plateNumber}
+              onChange={(e) => setKycForm({ ...kycForm, plateNumber: e.target.value })}
+              placeholder="Plate number (e.g. KJA-123-XY)"
+              className="w-full px-3.5 py-2.5 rounded-2xl border border-[#e4e7e4] text-sm"
+            />
 
             <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-xs font-bold mb-1">Government ID</label>
-                <label className="h-28 rounded-2xl border-2 border-dashed border-[#2e7d46]/50 bg-[#e8f3ec]/40 flex flex-col items-center justify-center p-2 text-center cursor-pointer overflow-hidden">
-                  {kycForm.idPhoto ? (
-                    <img
-                      src={kycForm.idPhoto}
-                      alt="ID"
-                      className="w-full h-full object-cover rounded-xl"
-                    />
-                  ) : (
-                    <>
-                      <FileCheck2 className="w-6 h-6 text-[#2e7d46] mb-1" />
-                      <span className="text-[11px] font-bold text-[#1f5f34]">Upload ID card</span>
-                    </>
-                  )}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) =>
-                      readImageFile(e, (url) => setKycForm((f) => ({ ...f, idPhoto: url })))
-                    }
+              <label className="h-28 rounded-2xl border-2 border-dashed border-[#2e7d46]/50 bg-[#e8f3ec]/40 flex flex-col items-center justify-center p-2 text-center cursor-pointer overflow-hidden">
+                {kycForm.idPhoto ? (
+                  <img
+                    src={kycForm.idPhoto}
+                    alt="ID"
+                    className="w-full h-full object-cover rounded-xl"
                   />
-                </label>
-              </div>
+                ) : (
+                  <>
+                    <FileCheck2 className="w-6 h-6 text-[#2e7d46] mb-1" />
+                    <span className="text-[11px] font-bold text-[#1f5f34]">Upload ID card</span>
+                  </>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) =>
+                    compressImageFile(e, (url) => setKycForm((f) => ({ ...f, idPhoto: url })))
+                  }
+                />
+              </label>
 
-              <div>
-                <label className="block text-xs font-bold mb-1">Clear Selfie</label>
-                <label className="h-28 rounded-2xl border-2 border-dashed border-[#2e7d46]/50 bg-[#e8f3ec]/40 flex flex-col items-center justify-center p-2 text-center cursor-pointer overflow-hidden">
-                  {kycForm.selfiePhoto ? (
-                    <img
-                      src={kycForm.selfiePhoto}
-                      alt="Selfie"
-                      className="w-full h-full object-cover rounded-xl"
-                    />
-                  ) : (
-                    <>
-                      <Camera className="w-6 h-6 text-[#2e7d46] mb-1" />
-                      <span className="text-[11px] font-bold text-[#1f5f34]">Upload Selfie</span>
-                    </>
-                  )}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="user"
-                    className="hidden"
-                    onChange={(e) =>
-                      readImageFile(e, (url) => setKycForm((f) => ({ ...f, selfiePhoto: url })))
-                    }
+              <label className="h-28 rounded-2xl border-2 border-dashed border-[#2e7d46]/50 bg-[#e8f3ec]/40 flex flex-col items-center justify-center p-2 text-center cursor-pointer overflow-hidden">
+                {kycForm.selfiePhoto ? (
+                  <img
+                    src={kycForm.selfiePhoto}
+                    alt="Selfie"
+                    className="w-full h-full object-cover rounded-xl"
                   />
-                </label>
-              </div>
+                ) : (
+                  <>
+                    <Camera className="w-6 h-6 text-[#2e7d46] mb-1" />
+                    <span className="text-[11px] font-bold text-[#1f5f34]">Upload Selfie</span>
+                  </>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="user"
+                  className="hidden"
+                  onChange={(e) =>
+                    compressImageFile(e, (url) => setKycForm((f) => ({ ...f, selfiePhoto: url })))
+                  }
+                />
+              </label>
             </div>
 
             <div className="border-t border-[#e4e7e4] pt-3 space-y-2.5">
@@ -1195,7 +1191,7 @@ export default function App() {
 
     return (
       <div className="min-h-[100dvh] w-full bg-[#eef1ee] flex items-center justify-center px-4 pt-safe pb-safe">
-        <div className="w-full max-w-[440px] bg-white rounded-[2rem] border border-[#e4e7e4] p-6 text-center space-y-4">
+        <div className="w-full max-w-[440px] bg-white rounded-[2rem] border border-[#e4e7e4] p-6 text-center space-y-4 shadow-sm">
           <div
             className={`w-16 h-16 rounded-3xl mx-auto flex items-center justify-center ${
               isApproved
@@ -1205,29 +1201,23 @@ export default function App() {
                 : "bg-amber-50 text-amber-700"
             }`}
           >
-            {isApproved ? (
-              <BadgeCheck className="w-9 h-9" />
-            ) : (
-              <ShieldCheck className="w-9 h-9" />
-            )}
+            {isApproved ? <BadgeCheck className="w-9 h-9" /> : <ShieldCheck className="w-9 h-9" />}
           </div>
 
-          <div className="space-y-1">
-            <h1 className="text-lg font-extrabold">
-              {isApproved
-                ? "Verification Approved!"
-                : isRejected
-                ? "Verification Rejected"
-                : "Pending Admin Verification"}
-            </h1>
-            <p className="text-xs text-[#667085] leading-relaxed">
-              {isApproved
-                ? "Your ID, selfie, and bank account have been verified. You now have a green verified badge and can go Online."
-                : isRejected
-                ? "Your verification documents did not pass review. Please re-upload clear documents."
-                : "Your documents are locked in review. You cannot go Online or view delivery jobs until an Admin verifies your account."}
-            </p>
-          </div>
+          <h1 className="text-lg font-extrabold">
+            {isApproved
+              ? "Verification Approved!"
+              : isRejected
+              ? "Verification Rejected"
+              : "Pending Admin Verification"}
+          </h1>
+          <p className="text-xs text-[#667085] leading-relaxed">
+            {isApproved
+              ? "You now have a green verified badge and are ready to go Online."
+              : isRejected
+              ? "Your documents did not pass review. Please re-upload clear photos."
+              : "Your documents are in review. You will be automatically let in once approved."}
+          </p>
 
           {isApproved ? (
             <button
@@ -1292,7 +1282,7 @@ export default function App() {
         <div className="w-full max-w-[460px] flex-1 flex flex-col pb-20">
           {customerTab === "send" && (
             <div className="flex flex-col">
-              <div className="relative h-[50dvh] min-h-[290px] w-full">
+              <div className="relative h-[48dvh] min-h-[280px] w-full">
                 <RouteMap
                   pickupCoords={sendForm.pickupCoords}
                   dropoffCoords={sendForm.dropoffCoords}
@@ -1308,14 +1298,13 @@ export default function App() {
                       <span className="text-[#2e7d46]">GO</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-[#0f1a13]">
+                      <span className="text-xs font-bold text-[#0f1a13]">
                         Hi, {currentUser?.name?.split(" ")[0] || "there"}
                       </span>
                       <button
                         type="button"
                         onClick={handleLogout}
                         className="p-1.5 rounded-xl bg-[#eef1ee] text-[#667085] cursor-pointer"
-                        title="Log out"
                       >
                         <LogOut className="w-3.5 h-3.5" />
                       </button>
@@ -1361,8 +1350,8 @@ export default function App() {
                         type="text"
                         value={mapSearch}
                         onChange={(e) => handleMapSearch(e.target.value)}
-                        placeholder={`Search ${pinTarget === "pickup" ? "pickup" : "drop-off"} street or landmark...`}
-                        className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#eef1ee] text-xs focus:outline-none focus:ring-2 focus:ring-[#2e7d46]"
+                        placeholder={`Search ${pinTarget === "pickup" ? "pickup" : "drop-off"} street...`}
+                        className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#eef1ee] text-xs focus:outline-none"
                       />
                     </div>
 
@@ -1396,34 +1385,30 @@ export default function App() {
                   </span>
                 </div>
 
-                <div className="space-y-2.5">
-                  <input
-                    type="text"
-                    required
-                    value={sendForm.pickupAddress}
-                    onChange={(e) => setSendForm({ ...sendForm, pickupAddress: e.target.value })}
-                    placeholder="Pickup address (market, shop, or old house)"
-                    className="w-full px-3.5 py-3 rounded-2xl border border-[#e4e7e4] text-sm focus:outline-none focus:border-[#2e7d46]"
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={sendForm.dropoffAddress}
-                    onChange={(e) => setSendForm({ ...sendForm, dropoffAddress: e.target.value })}
-                    placeholder="Drop-off address (home or destination)"
-                    className="w-full px-3.5 py-3 rounded-2xl border border-[#e4e7e4] text-sm focus:outline-none focus:border-[#2e7d46]"
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={sendForm.goodsDescription}
-                    onChange={(e) =>
-                      setSendForm({ ...sendForm, goodsDescription: e.target.value })
-                    }
-                    placeholder="What are you sending? (e.g. 2 cartons, bags)"
-                    className="w-full px-3.5 py-3 rounded-2xl border border-[#e4e7e4] text-sm focus:outline-none focus:border-[#2e7d46]"
-                  />
-                </div>
+                <input
+                  type="text"
+                  required
+                  value={sendForm.pickupAddress}
+                  onChange={(e) => setSendForm({ ...sendForm, pickupAddress: e.target.value })}
+                  placeholder="Pickup address"
+                  className="w-full px-3.5 py-3 rounded-2xl border border-[#e4e7e4] text-sm"
+                />
+                <input
+                  type="text"
+                  required
+                  value={sendForm.dropoffAddress}
+                  onChange={(e) => setSendForm({ ...sendForm, dropoffAddress: e.target.value })}
+                  placeholder="Drop-off address"
+                  className="w-full px-3.5 py-3 rounded-2xl border border-[#e4e7e4] text-sm"
+                />
+                <input
+                  type="text"
+                  required
+                  value={sendForm.goodsDescription}
+                  onChange={(e) => setSendForm({ ...sendForm, goodsDescription: e.target.value })}
+                  placeholder="What are you sending? (e.g. Phones, 2 cartons)"
+                  className="w-full px-3.5 py-3 rounded-2xl border border-[#e4e7e4] text-sm"
+                />
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <input
@@ -1435,13 +1420,15 @@ export default function App() {
                   />
                   <label className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border border-dashed border-[#2e7d46]/60 bg-[#e8f3ec]/50 text-xs font-bold text-[#1f5f34] cursor-pointer">
                     <ImageIcon className="w-4 h-4" />
-                    {sendForm.goodsPhoto ? "Photo added" : "Goods photo"}
+                    {sendForm.goodsPhoto ? "Photo ready" : "Goods photo"}
                     <input
                       type="file"
                       accept="image/*"
                       className="hidden"
                       onChange={(e) =>
-                        readImageFile(e, (url) => setSendForm((f) => ({ ...f, goodsPhoto: url })))
+                        compressImageFile(e, (url) =>
+                          setSendForm((f) => ({ ...f, goodsPhoto: url }))
+                        )
                       }
                     />
                   </label>
@@ -1459,7 +1446,7 @@ export default function App() {
                         key={v.id}
                         type="button"
                         onClick={() => setSendForm({ ...sendForm, vehicleType: v.id })}
-                        className={`min-h-[66px] rounded-2xl border-2 flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
+                        className={`min-h-[66px] rounded-2xl border-2 flex flex-col items-center justify-center gap-1 cursor-pointer ${
                           sendForm.vehicleType === v.id
                             ? "border-[#2e7d46] bg-[#e8f3ec] text-[#1f5f34]"
                             : "border-[#e4e7e4] bg-white text-[#0f1a13]"
@@ -1500,9 +1487,10 @@ export default function App() {
 
                 <button
                   type="submit"
-                  className="w-full py-4 rounded-2xl bg-[#2e7d46] hover:bg-[#1f5f34] text-white font-bold text-sm shadow-md cursor-pointer"
+                  disabled={postingOrder}
+                  className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#2e7d46] to-[#1f5f34] text-white font-bold text-sm shadow-md cursor-pointer disabled:opacity-60"
                 >
-                  Post request
+                  {postingOrder ? "Posting..." : "Post request"}
                 </button>
               </form>
             </div>
@@ -1584,58 +1572,13 @@ export default function App() {
                     );
                   })()}
 
-                  {activeCustomerReq.status === "open" && (
-                    <div className="border-t border-[#e4e7e4] pt-3 space-y-2">
-                      <p className="text-xs font-bold">Counteroffers</p>
-                      {offers
-                        .filter((o) => o.request_id === activeCustomerReq.id)
-                        .map((off) => (
-                          <div
-                            key={off.id}
-                            className="flex items-center justify-between bg-[#eef1ee] px-3 py-2 rounded-xl text-xs"
-                          >
-                            <span className="font-bold">
-                              {formatNaira(off.amount)} ({off.status})
-                            </span>
-                            {off.status === "pending" && (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  await supabase
-                                    .from("requests")
-                                    .update({
-                                      status: "assigned",
-                                      price: off.amount,
-                                      assigned_rider_id: off.rider_id,
-                                    })
-                                    .eq("id", activeCustomerReq.id);
-                                  await supabase
-                                    .from("offers")
-                                    .update({ status: "accepted" })
-                                    .eq("id", off.id);
-                                  await loadAllData();
-                                }}
-                                className="px-2.5 py-1 rounded-lg bg-[#2e7d46] text-white font-bold cursor-pointer"
-                              >
-                                Accept
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                    </div>
-                  )}
-
-                  {/* Realtime Chat */}
                   <div className="border-t border-[#e4e7e4] pt-3 space-y-2">
                     <p className="text-xs font-bold">Chat</p>
                     <div className="max-h-36 overflow-y-auto space-y-1.5">
                       {messages
                         .filter((m) => m.request_id === activeCustomerReq.id)
                         .map((m) => (
-                          <div
-                            key={m.id}
-                            className="text-xs bg-[#eef1ee] px-3 py-1.5 rounded-xl"
-                          >
+                          <div key={m.id} className="text-xs bg-[#eef1ee] px-3 py-1.5 rounded-xl">
                             <strong className="capitalize">{m.sender_role}:</strong> {m.body}
                           </div>
                         ))}
@@ -1703,20 +1646,18 @@ export default function App() {
 
           {customerTab === "profile" && (
             <div className="px-3 pt-safe mt-2">
-              <div className="bg-white rounded-[2rem] border border-[#e4e7e4] p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-base font-extrabold">{currentUser?.name}</h2>
-                    <p className="text-xs text-[#667085]">{currentUser?.email}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="px-3 py-1.5 rounded-xl bg-[#eef1ee] text-xs font-bold cursor-pointer"
-                  >
-                    Log out
-                  </button>
+              <div className="bg-white rounded-[2rem] border border-[#e4e7e4] p-5 flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-extrabold">{currentUser?.name}</h2>
+                  <p className="text-xs text-[#667085]">{currentUser?.email}</p>
                 </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="px-3 py-2 rounded-xl bg-[#eef1ee] text-xs font-bold cursor-pointer"
+                >
+                  Log out
+                </button>
               </div>
             </div>
           )}
@@ -1749,67 +1690,64 @@ export default function App() {
         </div>
       )}
 
-      {/* ==================== RIDER APP ==================== */}
+      {/* ==================== RIDER APP (COLORFUL BIG DASHBOARD + LIVE MAP + SETTINGS) ==================== */}
       {roleType === "rider" && currentRider && (
         <div className="w-full max-w-[460px] flex-1 flex flex-col px-3 pt-safe pb-24 space-y-3 mt-2">
-          <div className="bg-white rounded-[2rem] border border-[#e4e7e4] p-4 space-y-3">
+          {/* Colorful Hero Dashboard */}
+          <div className="bg-gradient-to-br from-[#0f2918] via-[#1c4b2c] to-[#2e7d46] text-white rounded-[2rem] p-5 shadow-lg space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-extrabold uppercase text-[#2e7d46]">
-                  Rider • {currentRider.vehicle_type.toUpperCase()}
-                </span>
-                <h2 className="text-base font-extrabold inline-flex items-center gap-1.5">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-200">
+                  <VehicleIcon type={currentRider.vehicle_type} className="w-3.5 h-3.5" />
+                  {currentRider.vehicle_type} Rider
+                  {currentRider.plate_number ? ` • ${currentRider.plate_number}` : ""}
+                </div>
+                <h2 className="text-xl font-black inline-flex items-center gap-1.5 mt-0.5">
                   {currentUser.name}
                   {currentRider.verification_status === "approved" && (
-                    <BadgeCheck
-                      className="w-5 h-5 text-[#2e7d46]"
-                      title="Verified Rider"
-                    />
+                    <BadgeCheck className="w-5 h-5 text-emerald-300" />
                   )}
                 </h2>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSoundOn((s) => !s)}
-                  className="p-2 rounded-xl bg-[#eef1ee] cursor-pointer"
-                >
-                  {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await supabase
-                      .from("riders")
-                      .update({ online: !currentRider.online })
-                      .eq("id", currentRider.id);
-                    await loadAllData();
-                  }}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${
-                    currentRider.online
-                      ? "bg-[#2e7d46] text-white"
-                      : "bg-[#eef1ee] text-[#667085]"
+
+              <button
+                type="button"
+                onClick={async () => {
+                  await supabase
+                    .from("riders")
+                    .update({ online: !currentRider.online })
+                    .eq("id", currentRider.id);
+                  await loadAllData();
+                }}
+                className={`px-4 py-2 rounded-full text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer transition ${
+                  currentRider.online
+                    ? "bg-emerald-400 text-[#0f2918]"
+                    : "bg-white/20 text-white"
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    currentRider.online ? "bg-[#0f2918] animate-pulse" : "bg-white/60"
                   }`}
-                >
-                  {currentRider.online ? "Online" : "Offline"}
-                </button>
-              </div>
+                />
+                {currentRider.online ? "ONLINE" : "OFFLINE"}
+              </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="bg-[#e8f3ec] rounded-2xl p-2.5">
-                <p className="text-[10px] text-[#1f5f34] font-semibold">Net earnings</p>
-                <p className="text-sm font-black text-[#1f5f34]">
+            <div className="grid grid-cols-3 gap-2.5 text-center">
+              <div className="bg-white/15 backdrop-blur-xs rounded-2xl p-3">
+                <p className="text-[10px] text-emerald-100 font-semibold">Earnings</p>
+                <p className="text-sm font-black mt-0.5">
                   {formatNaira(currentRider.net_earnings)}
                 </p>
               </div>
-              <div className="bg-[#eef1ee] rounded-2xl p-2.5">
-                <p className="text-[10px] text-[#667085] font-semibold">Completed</p>
-                <p className="text-sm font-black">{currentRider.completed_count}</p>
+              <div className="bg-white/15 backdrop-blur-xs rounded-2xl p-3">
+                <p className="text-[10px] text-emerald-100 font-semibold">Completed</p>
+                <p className="text-sm font-black mt-0.5">{currentRider.completed_count}</p>
               </div>
-              <div className="bg-[#eef1ee] rounded-2xl p-2.5">
-                <p className="text-[10px] text-[#667085] font-semibold">Rating</p>
-                <p className="text-sm font-black">★ {currentRider.rating}</p>
+              <div className="bg-white/15 backdrop-blur-xs rounded-2xl p-3">
+                <p className="text-[10px] text-emerald-100 font-semibold">Open Jobs</p>
+                <p className="text-sm font-black mt-0.5">{openJobsForRider.length}</p>
               </div>
             </div>
           </div>
@@ -1824,33 +1762,73 @@ export default function App() {
           )}
 
           {riderTab === "requests" && (
-            <div className="space-y-2.5">
+            <div className="space-y-3">
+              {/* Live Map for Rider */}
+              <div className="bg-white rounded-[2rem] border border-[#e4e7e4] overflow-hidden shadow-xs">
+                <RouteMap
+                  pickupCoords={{
+                    lat: openJobsForRider[0]?.pickup_lat || currentRider.current_lat || 6.5244,
+                    lng: openJobsForRider[0]?.pickup_lng || currentRider.current_lng || 3.3792,
+                  }}
+                  dropoffCoords={
+                    openJobsForRider[0]
+                      ? {
+                          lat: openJobsForRider[0].dropoff_lat,
+                          lng: openJobsForRider[0].dropoff_lng,
+                        }
+                      : null
+                  }
+                  riderCoords={{
+                    lat: currentRider.current_lat || 6.5244,
+                    lng: currentRider.current_lng || 3.3792,
+                  }}
+                  className="h-48 w-full"
+                />
+                <div className="px-4 py-2.5 bg-white flex items-center justify-between text-xs">
+                  <span className="font-bold inline-flex items-center gap-1.5 text-[#1f5f34]">
+                    <MapPin className="w-3.5 h-3.5" /> Live dispatch radar
+                  </span>
+                  <span className="text-[#667085]">
+                    {openJobsForRider.length} available nearby
+                  </span>
+                </div>
+              </div>
+
               {openJobsForRider.length === 0 ? (
-                <div className="bg-white rounded-[2rem] border border-[#e4e7e4] p-8 text-center text-xs text-[#667085]">
-                  No open {currentRider.vehicle_type.toUpperCase()} requests right now.
+                <div className="bg-white rounded-[2rem] border border-[#e4e7e4] p-7 text-center text-xs text-[#667085] space-y-1">
+                  <Package className="w-8 h-8 text-[#2e7d46] mx-auto mb-1" />
+                  <p className="font-bold text-[#0f1a13]">Waiting for new requests</p>
+                  <p>
+                    You are Online! New {currentRider.vehicle_type.toUpperCase()} requests will pop
+                    up here automatically.
+                  </p>
                 </div>
               ) : (
                 openJobsForRider.map((req) => (
                   <div
                     key={req.id}
-                    className="bg-white rounded-[2rem] border border-[#e4e7e4] p-4 space-y-3"
+                    className="bg-white rounded-[2rem] border-2 border-[#e8f3ec] p-4 space-y-3 shadow-xs"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-extrabold uppercase text-[#2e7d46]">
-                        {req.id} • {req.vehicle_type.toUpperCase()}
+                      <span className="text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-[#e8f3ec] text-[#1f5f34]">
+                        {req.id} • {req.vehicle_type}
                       </span>
-                      <span className="text-base font-black">{formatNaira(req.price)}</span>
+                      <span className="text-lg font-black text-[#0f1a13]">
+                        {formatNaira(req.price)}
+                      </span>
                     </div>
                     <p className="text-sm font-bold">{req.goods_description}</p>
                     <p className="text-xs text-[#667085]">
-                      {req.pickup_address} → {req.dropoff_address}
+                      <strong>Pickup:</strong> {req.pickup_address}
+                      <br />
+                      <strong>Drop-off:</strong> {req.dropoff_address}
                     </p>
                     <button
                       type="button"
                       onClick={() => handleAcceptJob(req.id)}
-                      className="w-full py-3.5 rounded-2xl bg-[#2e7d46] text-white text-xs font-extrabold cursor-pointer"
+                      className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#2e7d46] to-[#1f5f34] text-white text-xs font-extrabold cursor-pointer shadow-sm"
                     >
-                      Accept at {formatNaira(req.price)}
+                      Accept Job • {formatNaira(req.price)}
                     </button>
                     <div className="flex gap-1.5">
                       {[500, 1000].map((chip) => (
@@ -1877,7 +1855,7 @@ export default function App() {
                         onClick={() => handleSendCounter(req.id, null)}
                         className="px-3.5 py-2 rounded-xl bg-[#0f1a13] text-white text-xs font-bold cursor-pointer"
                       >
-                        Counter
+                        Offer
                       </button>
                     </div>
                   </div>
@@ -1889,18 +1867,44 @@ export default function App() {
           {riderTab === "job" && (
             <div className="bg-white rounded-[2rem] border border-[#e4e7e4] p-4 space-y-3 text-xs">
               {!activeRiderReq ? (
-                <p className="text-center text-[#667085] py-6">No active job right now.</p>
+                <p className="text-center text-[#667085] py-8">No active job right now.</p>
               ) : (
                 <>
-                  <p className="font-extrabold text-[#2e7d46]">
-                    {activeRiderReq.id} • {activeRiderReq.status}
-                  </p>
+                  <div className="flex items-center justify-between">
+                    <span className="font-extrabold text-[#2e7d46]">
+                      {activeRiderReq.id} • {activeRiderReq.status}
+                    </span>
+                    <span className="font-black">{formatNaira(activeRiderReq.price)}</span>
+                  </div>
+                  <RouteMap
+                    pickupCoords={{
+                      lat: activeRiderReq.pickup_lat,
+                      lng: activeRiderReq.pickup_lng,
+                    }}
+                    dropoffCoords={{
+                      lat: activeRiderReq.dropoff_lat,
+                      lng: activeRiderReq.dropoff_lng,
+                    }}
+                    riderCoords={{
+                      lat: currentRider.current_lat || 6.5244,
+                      lng: currentRider.current_lng || 3.3792,
+                    }}
+                    className="h-44 w-full rounded-2xl border border-[#e4e7e4]"
+                  />
                   <p>
                     <strong>Pickup:</strong> {activeRiderReq.pickup_address}
                   </p>
                   <p>
                     <strong>Drop-off:</strong> {activeRiderReq.dropoff_address}
                   </p>
+                  {activeRiderReq.recipient_phone && (
+                    <a
+                      href={`tel:${activeRiderReq.recipient_phone}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#2e7d46] text-white font-bold"
+                    >
+                      <Phone className="w-3.5 h-3.5" /> Call Recipient
+                    </a>
+                  )}
                   <div className="border-t border-[#e4e7e4] pt-2 space-y-1.5">
                     {messages
                       .filter((m) => m.request_id === activeRiderReq.id)
@@ -1933,47 +1937,156 @@ export default function App() {
 
           {riderTab === "history" && (
             <div className="space-y-2">
-              {requests
-                .filter((r) => r.assigned_rider_id === currentRider.id)
-                .map((r) => (
-                  <div
-                    key={r.id}
-                    className="bg-white rounded-2xl border border-[#e4e7e4] p-3.5 flex items-center justify-between text-xs"
-                  >
-                    <span className="font-bold">
-                      {r.id} • {r.status}
-                    </span>
-                    <span className="font-extrabold text-[#1f5f34]">
-                      {formatNaira(r.price)}
-                    </span>
-                  </div>
-                ))}
+              {requests.filter((r) => r.assigned_rider_id === currentRider.id).length === 0 ? (
+                <div className="bg-white rounded-[2rem] border border-[#e4e7e4] p-8 text-center text-xs text-[#667085]">
+                  Completed deliveries will show up here.
+                </div>
+              ) : (
+                requests
+                  .filter((r) => r.assigned_rider_id === currentRider.id)
+                  .map((r) => (
+                    <div
+                      key={r.id}
+                      className="bg-white rounded-2xl border border-[#e4e7e4] p-3.5 flex items-center justify-between text-xs"
+                    >
+                      <span className="font-bold">
+                        {r.id} • {r.status}
+                      </span>
+                      <span className="font-extrabold text-[#1f5f34]">
+                        {formatNaira(r.price)}
+                      </span>
+                    </div>
+                  ))
+              )}
             </div>
           )}
 
-          {riderTab === "profile" && (
-            <div className="bg-white rounded-[2rem] border border-[#e4e7e4] p-4 flex items-center justify-between text-xs">
-              <div>
-                <p className="font-extrabold text-sm">{currentUser.name}</p>
-                <p className="text-[#667085]">{currentUser.email}</p>
+          {riderTab === "settings" && (
+            <div className="bg-white rounded-[2rem] border border-[#e4e7e4] p-5 space-y-4 text-xs">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-extrabold text-sm inline-flex items-center gap-1">
+                    {currentUser.name}
+                    {currentRider.verification_status === "approved" && (
+                      <BadgeCheck className="w-4 h-4 text-[#2e7d46]" />
+                    )}
+                  </p>
+                  <p className="text-[#667085]">{currentUser.email}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="px-3 py-2 rounded-xl bg-red-50 text-[#c0392b] font-bold cursor-pointer"
+                >
+                  Log out
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="px-3 py-2 rounded-xl bg-[#eef1ee] font-bold cursor-pointer"
-              >
-                Log out
-              </button>
+
+              <div className="border-t border-[#e4e7e4] pt-3 space-y-2.5">
+                <p className="font-extrabold flex items-center gap-1.5">
+                  <Bell className="w-4 h-4 text-[#2e7d46]" /> Preferences
+                </p>
+                <div className="flex items-center justify-between bg-[#eef1ee] p-3 rounded-xl">
+                  <span className="font-semibold">New job sound alerts</span>
+                  <button
+                    type="button"
+                    onClick={() => setSoundOn((s) => !s)}
+                    className={`px-3 py-1 rounded-full font-bold cursor-pointer ${
+                      soundOn ? "bg-[#2e7d46] text-white" : "bg-white text-[#667085]"
+                    }`}
+                  >
+                    {soundOn ? "On" : "Off"}
+                  </button>
+                </div>
+                <div className="flex items-center justify-between bg-[#eef1ee] p-3 rounded-xl">
+                  <span className="font-semibold">Share live GPS on active trip</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await supabase
+                        .from("riders")
+                        .update({ share_location: !currentRider.share_location })
+                        .eq("id", currentRider.id);
+                      await loadAllData();
+                    }}
+                    className={`px-3 py-1 rounded-full font-bold cursor-pointer ${
+                      currentRider.share_location
+                        ? "bg-[#2e7d46] text-white"
+                        : "bg-white text-[#667085]"
+                    }`}
+                  >
+                    {currentRider.share_location ? "On" : "Off"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="border-t border-[#e4e7e4] pt-3 space-y-2">
+                <p className="font-extrabold flex items-center gap-1.5">
+                  <Wallet className="w-4 h-4 text-[#2e7d46]" /> Payout Bank Account
+                </p>
+                <div className="bg-[#e8f3ec] p-3 rounded-xl text-[#1f5f34]">
+                  <p>
+                    <strong>{currentRider.bank_name || "Not set"}</strong> •{" "}
+                    {currentRider.account_number || "—"}
+                  </p>
+                  <p>{currentRider.account_name || "—"}</p>
+                </div>
+                <input
+                  type="text"
+                  value={riderBankDraft.bankName}
+                  onChange={(e) =>
+                    setRiderBankDraft({ ...riderBankDraft, bankName: e.target.value })
+                  }
+                  placeholder="Update bank name"
+                  className="w-full px-3 py-2 rounded-xl border border-[#e4e7e4]"
+                />
+                <input
+                  type="text"
+                  value={riderBankDraft.accountNumber}
+                  onChange={(e) =>
+                    setRiderBankDraft({ ...riderBankDraft, accountNumber: e.target.value })
+                  }
+                  placeholder="Update account number"
+                  className="w-full px-3 py-2 rounded-xl border border-[#e4e7e4]"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!riderBankDraft.bankName.trim() || !riderBankDraft.accountNumber.trim())
+                      return;
+                    await supabase
+                      .from("riders")
+                      .update({
+                        bank_name: riderBankDraft.bankName.trim(),
+                        account_number: riderBankDraft.accountNumber.trim(),
+                      })
+                      .eq("id", currentRider.id);
+                    setRiderBankDraft({
+                      bankName: "",
+                      accountNumber: "",
+                      accountName: "",
+                      msg: "Bank details updated.",
+                    });
+                    await loadAllData();
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-[#2e7d46] text-white font-bold cursor-pointer"
+                >
+                  Save bank details
+                </button>
+                {riderBankDraft.msg && (
+                  <p className="text-[#2e7d46] font-semibold">{riderBankDraft.msg}</p>
+                )}
+              </div>
             </div>
           )}
 
           <nav className="fixed bottom-0 inset-x-0 flex justify-center z-50 pointer-events-none">
             <div className="w-full max-w-[460px] bg-white/95 backdrop-blur-md border-t border-[#e4e7e4] px-2 pt-2 pb-safe flex items-center justify-around pointer-events-auto">
               {[
-                { id: "requests", label: "Requests", icon: Package },
-                { id: "job", label: "Current job", icon: Route },
+                { id: "requests", label: "Radar", icon: Package },
+                { id: "job", label: "Active", icon: Route },
                 { id: "history", label: "History", icon: History },
-                { id: "profile", label: "Profile", icon: User },
+                { id: "settings", label: "Settings", icon: Settings },
               ].map((t) => {
                 const Icon = t.icon;
                 return (
@@ -1998,35 +2111,35 @@ export default function App() {
       {/* ==================== ADMIN PORTAL ==================== */}
       {roleType === "admin" && (
         <div className="w-full max-w-[460px] flex-1 px-3 pt-safe pb-10 space-y-3 mt-2">
-          <div className="bg-white rounded-[2rem] border border-[#e4e7e4] p-4 space-y-3">
+          <div className="bg-gradient-to-br from-[#0f2918] to-[#2e7d46] text-white rounded-[2rem] p-5 shadow-md space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h1 className="text-base font-extrabold">THEGO Admin</h1>
-                <p className="text-[11px] text-[#667085]">
+                <h1 className="text-lg font-black">THEGO Admin</h1>
+                <p className="text-[11px] text-emerald-200">
                   Commission rate: {settings.commissionRate}% (new jobs only)
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="px-3 py-1.5 rounded-xl bg-[#eef1ee] text-xs font-bold cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-white/15 text-xs font-bold cursor-pointer"
               >
                 Log out
               </button>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <div className="bg-[#eef1ee] p-3 rounded-2xl">
-                <p className="text-[11px] text-[#667085]">Commission earned</p>
+              <div className="bg-white/15 p-3 rounded-2xl">
+                <p className="text-[11px] text-emerald-100">Commission earned</p>
                 <p className="text-sm font-black">{formatNaira(totalCommissionEarned)}</p>
               </div>
-              <div className="bg-[#eef1ee] p-3 rounded-2xl">
-                <p className="text-[11px] text-[#667085]">Commission on active</p>
+              <div className="bg-white/15 p-3 rounded-2xl">
+                <p className="text-[11px] text-emerald-100">Active commission</p>
                 <p className="text-sm font-black">{formatNaira(activeCommission)}</p>
               </div>
             </div>
 
-            <div className="flex gap-1.5 overflow-x-auto">
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
               {[
                 { id: "riders", label: `Riders (${riders.length})` },
                 { id: "deliveries", label: `Deliveries (${requests.length})` },
@@ -2041,8 +2154,8 @@ export default function App() {
                   onClick={() => setAdminTab(tab.id)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer ${
                     adminTab === tab.id
-                      ? "bg-[#2e7d46] text-white"
-                      : "bg-[#eef1ee] text-[#667085]"
+                      ? "bg-white text-[#0f2918]"
+                      : "bg-white/15 text-white"
                   }`}
                 >
                   {tab.label}
@@ -2060,22 +2173,25 @@ export default function App() {
               ) : (
                 riders.map((r) => {
                   const prof = getProfileById(r.id);
+                  const isApproved = r.verification_status === "approved";
                   return (
                     <div
                       key={r.id}
-                      className="bg-white rounded-[2rem] border border-[#e4e7e4] p-4 space-y-2.5 text-xs"
+                      className="bg-white rounded-[2rem] border border-[#e4e7e4] p-4 space-y-2.5 text-xs shadow-xs"
                     >
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="font-extrabold text-sm inline-flex items-center gap-1">
                             {prof?.full_name || "Rider"}
-                            {r.verification_status === "approved" && (
-                              <BadgeCheck className="w-4 h-4 text-[#2e7d46]" />
-                            )}
+                            {isApproved && <BadgeCheck className="w-4 h-4 text-[#2e7d46]" />}
                           </p>
                           <p className="text-[#667085]">
                             {r.vehicle_type.toUpperCase()} • {r.plate_number || "No plate"} •{" "}
-                            <strong className="uppercase text-[#0f1a13]">
+                            <strong
+                              className={`uppercase ${
+                                isApproved ? "text-[#2e7d46]" : "text-[#0f1a13]"
+                              }`}
+                            >
                               {r.verification_status}
                             </strong>
                           </p>
@@ -2099,19 +2215,25 @@ export default function App() {
                       </div>
 
                       <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleAdminApproveRider(r.id)}
-                          className="flex-1 py-2.5 rounded-xl bg-[#2e7d46] text-white font-bold cursor-pointer"
-                        >
-                          Approve Rider
-                        </button>
+                        {isApproved ? (
+                          <div className="flex-1 py-2.5 rounded-xl bg-[#e8f3ec] text-[#1f5f34] font-extrabold flex items-center justify-center gap-1">
+                            <CheckCircle2 className="w-4 h-4" /> Approved
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleAdminApproveRider(r.id)}
+                            className="flex-1 py-2.5 rounded-xl bg-[#2e7d46] text-white font-bold cursor-pointer"
+                          >
+                            Approve Rider
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleAdminRejectRider(r.id)}
                           className="flex-1 py-2.5 rounded-xl bg-[#c0392b] text-white font-bold cursor-pointer"
                         >
-                          Reject
+                          {isApproved ? "Suspend" : "Reject"}
                         </button>
                       </div>
                     </div>
@@ -2179,16 +2301,18 @@ export default function App() {
                         )}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleAdminApproveRider(inspectRider.id);
-                        setInspectRider(null);
-                      }}
-                      className="w-full py-3 rounded-xl bg-[#2e7d46] text-white font-bold cursor-pointer"
-                    >
-                      Verify &amp; Approve Rider
-                    </button>
+                    {inspectRider.verification_status !== "approved" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleAdminApproveRider(inspectRider.id);
+                          setInspectRider(null);
+                        }}
+                        className="w-full py-3 rounded-xl bg-[#2e7d46] text-white font-bold cursor-pointer"
+                      >
+                        Verify &amp; Approve Rider
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -2216,10 +2340,7 @@ export default function App() {
                   Add
                 </button>
               </form>
-              {adminActionMsg && (
-                <p className="text-[#1f5f34] font-semibold">{adminActionMsg}</p>
-              )}
-
+              {adminActionMsg && <p className="text-[#1f5f34] font-semibold">{adminActionMsg}</p>}
               <div className="space-y-1.5 pt-1">
                 {profiles
                   .filter((p) => p.role === "admin")
@@ -2270,9 +2391,7 @@ export default function App() {
             <div className="bg-white rounded-[2rem] border border-[#e4e7e4] p-4 space-y-2.5 text-xs">
               <p className="font-extrabold">Activity by location / state</p>
               {requests.length === 0 ? (
-                <p className="text-[#667085]">
-                  No requests posted yet. State breakdown will populate automatically.
-                </p>
+                <p className="text-[#667085]">No requests posted yet.</p>
               ) : (
                 Object.entries(
                   requests.reduce((acc, r) => {
